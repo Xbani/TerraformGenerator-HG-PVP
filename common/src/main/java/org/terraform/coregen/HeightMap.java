@@ -194,7 +194,7 @@ public enum HeightMap {
 
     public static double getPreciseHeight(TerraformWorld tw, int x, int z) {
         FloatingIslandGenerator floating = FloatingIslandGenerator.forWorld(tw.getName());
-        if (floating != null) return floating.surface(tw.getSeed(), x, z, tw.minY);
+        if (floating != null) return floating.surface(tw, x, z, tw.minY);
         ChunkCache cache = TerraformGenerator.getCache(tw, x>>4, z>>4);
 
         double cachedValue = cache.getHeightMapHeight(x, z);

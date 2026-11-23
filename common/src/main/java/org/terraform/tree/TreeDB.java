@@ -8,6 +8,7 @@ import org.terraform.coregen.populatordata.PopulatorDataAbstract;
 import org.terraform.data.SimpleBlock;
 import org.terraform.data.TerraformWorld;
 import org.terraform.data.Wall;
+import org.terraform.main.TerraformGeneratorPlugin;
 import org.terraform.main.config.TConfig;
 import org.terraform.utils.BlockUtils;
 import org.terraform.utils.GenUtils;
@@ -44,7 +45,9 @@ public class TreeDB {
         rooter.setType(Material.ROOTED_DIRT);
         rooter = rooter.getDown();
 
-        while (!BlockUtils.isAir(rooter.getType())) {
+        int minY = TerraformGeneratorPlugin.injector != null ? TerraformGeneratorPlugin.injector.getMinY() : -64;
+        int steps = 0;
+        while (rooter.getY() > minY && steps++ < 128 && !BlockUtils.isAir(rooter.getType())) {
             rooter.setType(Material.ROOTED_DIRT);
             for (BlockFace face : BlockUtils.xzPlaneBlockFaces) {
                 SimpleBlock rel = rooter.getRelative(face);

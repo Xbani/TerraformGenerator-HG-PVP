@@ -61,7 +61,13 @@ public class TerraformWorld {
     }
 
     public static @NotNull TerraformWorld get(String name, long seed) {
-        return WORLDS.computeIfAbsent(name, (k) -> new TerraformWorld(name, seed));
+        return WORLDS.compute(name, (k, existing) -> (existing != null && existing.seed == seed)
+                ? existing
+                : new TerraformWorld(name, seed));
+    }
+
+    public static void remove(String name) {
+        if (name != null) WORLDS.remove(name);
     }
 
     public @NotNull FastNoise getTemperatureOctave() {
@@ -126,7 +132,7 @@ public class TerraformWorld {
     public BiomeBank getBiomeBank(int x, int z) {
         FloatingIslandGenerator floating = FloatingIslandGenerator.forWorld(worldName);
         if (floating != null) {
-            BiomeBank bank = floating.biome(seed, x, z);
+            BiomeBank bank = floating.biome(this, x, z);
             return bank == null ? BiomeBank.PLAINS : bank;
         }
         ChunkCache cache = TerraformGenerator.getCache(this, x>>4, z>>4);
@@ -143,7 +149,7 @@ public class TerraformWorld {
     public BiomeBank getBiomeBank(int x, int y, int z) {
         FloatingIslandGenerator floating = FloatingIslandGenerator.forWorld(worldName);
         if (floating != null) {
-            BiomeBank bank = floating.biome(seed, x, z);
+            BiomeBank bank = floating.biome(this, x, z);
             return bank == null ? BiomeBank.PLAINS : bank;
         }
         ChunkCache cache = TerraformGenerator.getCache(this, x>>4, z>>4);

@@ -165,11 +165,13 @@ public class SimpleBlock {
     }
 
     public @NotNull SimpleBlock untilSolid(@NotNull BlockFace face) {
+        int minY = TerraformGeneratorPlugin.injector != null ? TerraformGeneratorPlugin.injector.getMinY() : -64;
+        int maxY = TerraformGeneratorPlugin.injector != null ? TerraformGeneratorPlugin.injector.getMaxY() : 320;
         SimpleBlock rel = this.getRelative(face);
-        while (!rel.isSolid()) {
+        int steps = 0;
+        while (steps++ < 256 && rel.getY() > minY && rel.getY() < maxY && !rel.isSolid()) {
             rel = rel.getRelative(face);
         }
-
         return rel;
     }
 

@@ -70,6 +70,9 @@ public final class BiomeTexture {
         return x < 0 || z < 0 || x >= width || z >= height ? -1 : (int) (z * width + x);
     }
 
+    public int centerX() { return centerX; }
+    public int centerZ() { return centerZ; }
+
     public int color(int x, int z) {
         int i = index(x, z);
         return i < 0 ? 0 : colors[i];
@@ -107,7 +110,7 @@ public final class BiomeTexture {
         return (int) Math.round(minimum + (maximum - minimum) * edge);
     }
 
-    public double surface(long seed, int x, int z, int altitude, double amplitude,
+    public double surface(long seed, int x, int z, double altitude, double amplitude,
                           int bevelWidth, int bevelDepth) {
         double edge = smoothStep((edgeDistance(x, z) - 1) / bevelWidth);
         return altitude + amplitude * relief(seed, x, z) - bevelDepth * (1 - edge);

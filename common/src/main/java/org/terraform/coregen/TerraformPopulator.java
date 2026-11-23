@@ -198,6 +198,12 @@ public class TerraformPopulator extends BlockPopulator {
     );
     private final MasterCavePopulatorDistributor caveDistributor = new MasterCavePopulatorDistributor();
 
+    public static void populateOres(@NotNull TerraformWorld tw, @NotNull Random random, @NotNull PopulatorDataAbstract data) {
+        for (OrePopulator ore : ORE_POPS) {
+            ore.populate(tw, random, data);
+        }
+    }
+
     @Override
     public void populate(@NotNull org.bukkit.generator.WorldInfo worldInfo,
                          @NotNull java.util.Random random,

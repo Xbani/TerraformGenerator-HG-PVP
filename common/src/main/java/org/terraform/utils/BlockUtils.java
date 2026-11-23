@@ -670,7 +670,9 @@ public class BlockUtils {
     }
 
     public static void setDownUntilSolid(int x, int y, int z, @NotNull PopulatorDataAbstract data, Material... type) {
-        while (!data.getType(x, y, z).isSolid()) {
+        int minY = TerraformGeneratorPlugin.injector != null ? TerraformGeneratorPlugin.injector.getMinY() : -64;
+        int steps = 0;
+        while (y > minY && steps++ < 384 && !data.getType(x, y, z).isSolid()) {
             data.setType(x, y, z, GenUtils.randChoice(type));
             y--;
         }
@@ -683,7 +685,8 @@ public class BlockUtils {
                                   @NotNull PopulatorDataAbstract data,
                                   Material... type)
     {
-        while (!data.getType(x, y, z).isSolid() && height > TerraformGeneratorPlugin.injector.getMinY()) {
+        int minY = TerraformGeneratorPlugin.injector != null ? TerraformGeneratorPlugin.injector.getMinY() : -64;
+        while (y > minY && height > 0 && !data.getType(x, y, z).isSolid()) {
             data.setType(x, y, z, GenUtils.randChoice(type));
             height--;
             y--;
@@ -1598,7 +1601,9 @@ public class BlockUtils {
                                           Material[] downTypes,
                                           Material... stairTypes)
     {
-        while (!start.isSolid()) {
+        int minY = TerraformGeneratorPlugin.injector != null ? TerraformGeneratorPlugin.injector.getMinY() : -64;
+        int steps = 0;
+        while (start.getY() > minY && steps++ < 128 && !start.isSolid()) {
             new StairBuilder(stairTypes).setFacing(extensionDir.getOppositeFace()).apply(start);
             BlockUtils.setDownUntilSolid(start.getX(), start.getY() - 1, start.getZ(), start.getPopData(), downTypes);
             start = start.getRelative(extensionDir).getDown();
@@ -1620,8 +1625,10 @@ public class BlockUtils {
                                                 Material[] downTypes,
                                                 Material... stairTypes)
     {
+        int minY = TerraformGeneratorPlugin.injector != null ? TerraformGeneratorPlugin.injector.getMinY() : -64;
         int threshold = 5;
-        while (!start.isSolid()) {
+        int steps = 0;
+        while (start.getY() > minY && steps++ < 128 && !start.isSolid()) {
 
             if (threshold == 0) {
                 extensionDir = BlockUtils.getTurnBlockFace(new Random(), extensionDir);

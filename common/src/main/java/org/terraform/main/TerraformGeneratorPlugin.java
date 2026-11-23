@@ -218,7 +218,8 @@ public class TerraformGeneratorPlugin extends JavaPlugin implements Listener {
     @SuppressWarnings("unused")
     @EventHandler
     public void onWorldInit(@NotNull WorldInitEvent event) {
-        if (event.getWorld().getGenerator() instanceof FloatingIslandGenerator) {
+        if (event.getWorld().getGenerator() instanceof FloatingIslandGenerator fig) {
+            FloatingIslandGenerator.registerWorld(event.getWorld().getName(), fig);
             TerraformWorld tw = TerraformWorld.forceOverrideSeed(event.getWorld());
             tw.minY = event.getWorld().getMinHeight();
             tw.maxY = event.getWorld().getMaxHeight();
@@ -244,8 +245,13 @@ public class TerraformGeneratorPlugin extends JavaPlugin implements Listener {
     @SuppressWarnings("unused")
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onWorldUnload(WorldUnloadEvent event){
-        if(INJECTED_WORLDS.contains(event.getWorld().getName())) {
-            logger.stdout("Flushing noise cache for world " + event.getWorld().getName());
+        String name = event.getWorld().getName();
+        if (event.getWorld().getGenerator() instanceof FloatingIslandGenerator) {
+            NoiseCacheHandler.flushNoiseCaches(TerraformWorld.get(event.getWorld()));
+            TerraformWorld.remove(name);
+            FloatingIslandGenerator.removeWorld(name);
+        } else if (INJECTED_WORLDS.contains(name)) {
+            logger.stdout("Flushing noise cache for world " + name);
             NoiseCacheHandler.flushNoiseCaches(TerraformWorld.get(event.getWorld()));
         }
     }

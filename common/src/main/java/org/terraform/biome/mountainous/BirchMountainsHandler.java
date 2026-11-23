@@ -12,6 +12,7 @@ import org.terraform.coregen.populatordata.PopulatorDataAbstract;
 import org.terraform.data.SimpleBlock;
 import org.terraform.data.SimpleLocation;
 import org.terraform.data.TerraformWorld;
+import org.terraform.main.TerraformGeneratorPlugin;
 import org.terraform.main.config.TConfig;
 import org.terraform.small_items.PlantBuilder;
 import org.terraform.tree.FractalTreeBuilder;
@@ -92,7 +93,9 @@ public class BirchMountainsHandler extends AbstractMountainHandler {
             {
                 rock = Material.GRAVEL;
             }
-            while (BlockUtils.isExposedToNonSolid(target)) {
+            int minY = TerraformGeneratorPlugin.injector != null ? TerraformGeneratorPlugin.injector.getMinY() : -64;
+            int steps = 0;
+            while (target.getY() > minY && steps++ < 128 && BlockUtils.isExposedToNonSolid(target)) {
                 target.setType(rock);
                 target = target.getDown();
             }

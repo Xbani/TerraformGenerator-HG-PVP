@@ -16,6 +16,11 @@ public final class FloatingIslandSettings {
     public final Map<Integer, BiomeBank> palette;
     public final int altitude, minThickness, maxThickness, bevelWidth, bevelDepth;
     public final double relief, treeChance;
+    public final boolean ignoreSpawnHeight;
+    public final double centerAltitude, outerAltitude, radialMaxRadius;
+    public final boolean proceduralBiomes;
+    public final double proceduralReliefScale;
+    public final boolean caves;
     public final String dispatch;
     public final long dispatchSeed;
 
@@ -49,9 +54,17 @@ public final class FloatingIslandSettings {
         bevelDepth = cfg.getInt("bevel-depth", 3);
         relief = cfg.getDouble("relief", 2);
         treeChance = cfg.getDouble("tree-chance", 0.08);
+        ignoreSpawnHeight = cfg.getBoolean("ignore-spawn-height", false);
+        centerAltitude = cfg.getDouble("radial-altitude.center-altitude", altitude);
+        outerAltitude = cfg.getDouble("radial-altitude.outer-altitude", altitude);
+        radialMaxRadius = cfg.getDouble("radial-altitude.max-radius", 0.0);
+        proceduralBiomes = cfg.getBoolean("procedural-biomes", false);
+        proceduralReliefScale = cfg.getDouble("procedural-relief-scale", 0.72);
+        caves = cfg.getBoolean("caves", false);
         if (minThickness < 3 || maxThickness < minThickness || maxThickness > 128
                 || bevelWidth < 1 || bevelDepth < 0 || bevelDepth > 32
                 || !Double.isFinite(relief) || relief < 0 || relief > 32
+                || !Double.isFinite(proceduralReliefScale) || proceduralReliefScale < 0 || proceduralReliefScale > 2.0
                 || !Double.isFinite(treeChance) || treeChance < 0 || treeChance > 1) {
             throw new IllegalArgumentException("Invalid floating island dimensions, relief or tree chance");
         }
@@ -62,23 +75,30 @@ public final class FloatingIslandSettings {
         dispatchSeed = cfg.getLong("dispatch-seed", 0);
         LinkedHashMap<Integer, BiomeBank> entries = new LinkedHashMap<>();
         var section = cfg.getConfigurationSection("palette");
-        if (section == null) throw new IllegalArgumentException("Missing palette");
-        for (String key : section.getKeys(false)) {
-            if (!key.matches("#?[0-9a-fA-F]{6}")) throw new IllegalArgumentException("Invalid RGB color: " + key);
-            int color = Integer.parseInt(key.replace("#", ""), 16);
-            if (color == 0) throw new IllegalArgumentException("Black is reserved for void");
-            if (entries.put(color, BiomeBank.valueOf(section.getString(key).toUpperCase(Locale.ROOT))) != null) {
-                throw new IllegalArgumentException("Duplicate RGB color: " + key);
+        if (section != null) {
+            for (String key : section.getKeys(false)) {
+                if (!key.matches("#?[0-9a-fA-F]{6}")) throw new IllegalArgumentException("Invalid RGB color: " + key);
+                int color = Integer.parseInt(key.replace("#", ""), 16);
+                if (color == 0) throw new IllegalArgumentException("Black is reserved for void");
+                if (entries.put(color, BiomeBank.valueOf(section.getString(key).toUpperCase(Locale.ROOT))) != null) {
+                    throw new IllegalArgumentException("Duplicate RGB color: " + key);
+                }
             }
+        } else if (!proceduralBiomes) {
+            throw new IllegalArgumentException("Missing palette");
         }
         List<BiomeBank> allowed = cfg.getStringList("allowed-biomes").stream()
                 .map(s -> BiomeBank.valueOf(s.toUpperCase(Locale.ROOT))).distinct().toList();
-        if (dispatch.equals("fixed") && !allowed.isEmpty()
-                && texture.usedColors().stream().anyMatch(color -> !allowed.contains(entries.get(color)))) {
-            throw new IllegalArgumentException("Fixed palette contains a biome excluded by allowed-biomes");
-        }
-        for (int color : texture.usedColors()) if (!entries.containsKey(color)) {
-            throw new IllegalArgumentException(String.format("Unknown texture color #%06X; disable antialiasing", color));
+        if (!proceduralBiomes) {
+            if (dispatch.equals("fixed") && !allowed.isEmpty()
+                    && texture.usedColors().stream().anyMatch(color -> !allowed.contains(entries.get(color)))) {
+                throw new IllegalArgumentException("Fixed palette contains a biome excluded by allowed-biomes");
+            }
+            for (int color : texture.usedColors()) {
+                if (!entries.containsKey(color)) {
+                    throw new IllegalArgumentException(String.format("Unknown texture color #%06X; disable antialiasing", color));
+                }
+            }
         }
         if (texture.usedColors().isEmpty()) throw new IllegalArgumentException("Texture contains no land");
         palette = Collections.unmodifiableMap(entries);
@@ -86,6 +106,14 @@ public final class FloatingIslandSettings {
     }
 
     private final List<BiomeBank> allowedBiomes;
+
+    public double altitudeAt(int x, int z) {
+        if (radialMaxRadius <= 0.0 || centerAltitude == outerAltitude) return altitude;
+        double dist = Math.hypot((double) x - texture.centerX(), (double) z - texture.centerZ());
+        double t = Math.max(0.0, Math.min(1.0, dist / radialMaxRadius));
+        double smooth = t * t * (3.0 - 2.0 * t);
+        return centerAltitude + (outerAltitude - centerAltitude) * smooth;
+    }
 
     public Map<Integer, BiomeBank> paletteFor(long worldSeed) {
         if (dispatch.equals("fixed")) return palette;

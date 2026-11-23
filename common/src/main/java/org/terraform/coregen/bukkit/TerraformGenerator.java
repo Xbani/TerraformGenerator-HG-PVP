@@ -58,6 +58,11 @@ public class TerraformGenerator extends ChunkGenerator {
     // This method ONLY fills transformedHeight with meaningful values,
     // and writes nothing.
     public static void buildFilledCache(@NotNull TerraformWorld tw, int chunkX, int chunkZ, @NotNull ChunkCache cache) {
+        var floating = org.terraform.coregen.floating.FloatingIslandGenerator.forWorld(tw.getName());
+        if (floating != null) {
+            floating.fillCache(tw, chunkX, chunkZ, cache);
+            return;
+        }
         // TerraformGeneratorPlugin.watchdogSuppressant.tickWatchdog(); don't unnecessarily tick this shit
 
         // Ensure that this shit is the same as the one in generateSurface
