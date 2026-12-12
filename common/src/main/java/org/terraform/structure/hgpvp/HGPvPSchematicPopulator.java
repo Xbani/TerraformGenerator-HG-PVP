@@ -399,7 +399,9 @@ public abstract class HGPvPSchematicPopulator extends MultiMegaChunkStructurePop
             catch (IllegalArgumentException ignored) {
                 bogged = EntityType.SKELETON;
             }
-            data.setSpawner(x + rotated[0], y + 10, z + rotated[1], bogged);
+            // Spawner block of JungleTemple.terra at (-6, -17, 31): the pivot sits on the floor of
+            // the summit shrine (second-highest level) so the pyramid is buried under the ground.
+            data.setSpawner(x + rotated[0], y - 17, z + rotated[1], bogged);
         }
     }
 
