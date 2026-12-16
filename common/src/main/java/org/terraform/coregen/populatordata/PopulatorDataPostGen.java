@@ -1,6 +1,7 @@
 package org.terraform.coregen.populatordata;
 
 import org.bukkit.*;
+import org.bukkit.Difficulty;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
@@ -121,7 +122,10 @@ public class PopulatorDataPostGen extends PopulatorDataICABiomeWriterAbstract im
     }
 
     @Override
-    public void addEntity(int x, int y, int z, @NotNull EntityType type) {
+    public void addEntity(float x, float y, float z, @NotNull EntityType type) {
+        if (w.getDifficulty() == Difficulty.PEACEFUL && isHostileMob(type)) {
+            return; // Do not spawn hostile mobs on peaceful servers
+        }
         // Always offset by 0.5 to prevent them spawning in corners.
         // Y is offset by a small bit to prevent falling through weird spawning areas
         Entity e = c.getWorld().spawnEntity(new Location(c.getWorld(), x + 0.5, y + 0.3, z + 0.5), type);
@@ -165,6 +169,27 @@ public class PopulatorDataPostGen extends PopulatorDataICABiomeWriterAbstract im
     }
 
     @Override
+    public void setChargedCreeperSpawner(int rawX, int rawY, int rawZ) {
+        if (!TConfig.areAnimalsEnabled()) {
+            return;
+        }
+        Block block = w.getBlockAt(rawX, rawY, rawZ);
+        block.setType(Material.SPAWNER, false);
+        try {
+            CreatureSpawner spawner = (CreatureSpawner) block.getState();
+            spawner.setSpawnedType(EntityType.CREEPER);
+            ChargedCreeperSpawner.apply(spawner);
+            spawner.update(true, false);
+        }
+        catch (IllegalStateException | ClassCastException e) {
+            TerraformGeneratorPlugin.logger.error(
+                    "Failed to configure charged creeper spawner at " + rawX + "," + rawY + "," + rawZ
+            );
+            TerraformGeneratorPlugin.logger.stackTrace(e);
+        }
+    }
+
+    @Override
     public void lootTableChest(int x, int y, int z, TerraLootTable table) {
         TerraformGeneratorPlugin.injector.getICAData(w.getBlockAt(x, y, z).getChunk()).lootTableChest(x, y, z, table);
     }
@@ -172,6 +197,12 @@ public class PopulatorDataPostGen extends PopulatorDataICABiomeWriterAbstract im
     @Override
     public @NotNull TerraformWorld getTerraformWorld() {
         return TerraformWorld.get(w);
+    }
+
+    @Override
+    public boolean isInBound(int x, int y, int z) {
+        //PostGen is the one that writes everywhere
+        return true;
     }
 
     @Override

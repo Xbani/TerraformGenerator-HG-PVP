@@ -9,6 +9,8 @@ import org.bukkit.generator.WorldInfo;
 import org.jetbrains.annotations.NotNull;
 import org.terraform.biome.BiomeBank;
 import org.terraform.biome.BiomeHandler;
+import org.terraform.cave.TerrainControlCanyonCarver;
+import org.terraform.cave.TerrainControlSmallLakeGen;
 import org.terraform.coregen.ChunkCache;
 import org.terraform.coregen.HeightMap;
 import org.terraform.coregen.TerraformPopulator;
@@ -35,6 +37,8 @@ public class TerraformGenerator extends ChunkGenerator {
     // practice, that doesn't matter
     public static ConcurrentLRUCache<TWCoordPair, ChunkCache> CHUNK_CACHE;
     public static int seaLevel = 62;
+    private static final TerrainControlCanyonCarver TERRAIN_CONTROL_CANYON_CARVER = new TerrainControlCanyonCarver();
+    private static final TerrainControlSmallLakeGen TERRAIN_CONTROL_SMALL_LAKE_GEN = new TerrainControlSmallLakeGen();
 
     public static void updateSeaLevelFromConfig() {
         seaLevel = TConfig.c.HEIGHT_MAP_SEA_LEVEL;
@@ -153,6 +157,16 @@ public class TerraformGenerator extends ChunkGenerator {
                                dontCareRandom,CommonMat.DEEPSLATE, CommonMat.STONE));
                     }
 
+                    // Protect spawn island volume from cave carving
+                    if (HeightMap.isInsideSpawnCoreArea(rawX, rawZ)) {
+                        int spawnY = HeightMap.getSpawnCoreSurfaceY(tw, rawX, rawZ);
+                        int requiredDepth = HeightMap.getSpawnCoreRequiredDepth(rawX, rawZ);
+                        if (y > spawnY - requiredDepth && y <= spawnY) {
+                            cache.cacheSolid(x, y, z);
+                            continue;
+                        }
+                    }
+
                     // Set cave air if a cave CAN be carved here
                     if (tw.noiseCaveRegistry.canNoiseCarve(rawX, y, rawZ, height, cache)) {
                         chunkData.setBlock(x, y, z, CommonMat.CAVE_AIR);
@@ -176,6 +190,18 @@ public class TerraformGenerator extends ChunkGenerator {
                 // Carve caves HERE.
                 boolean mustUpdateHeight = true;
                 for (int y = (int) height; y > TerraformGeneratorPlugin.injector.getMinY(); y--) {
+                    if (HeightMap.isInsideSpawnCoreArea(rawX, rawZ)) {
+                        int spawnY = HeightMap.getSpawnCoreSurfaceY(tw, rawX, rawZ);
+                        int requiredDepth = HeightMap.getSpawnCoreRequiredDepth(rawX, rawZ);
+                        if (y > spawnY - requiredDepth && y <= spawnY) {
+                            if (!chunkData.getType(x, y, z).isSolid()) {
+                                chunkData.setBlock(x, y, z, CommonMat.STONE);
+                                cache.cacheSolid(x, y, z);
+                            }
+                            mustUpdateHeight = false;
+                            continue;
+                        }
+                    }
                     if (tw.noiseCaveRegistry.canGenerateCarve(rawX, y, rawZ, height, cache)
                         || !chunkData.getType(x, y, z).isSolid())
                     {
@@ -214,6 +240,8 @@ public class TerraformGenerator extends ChunkGenerator {
                 }
             }
         }
+        TERRAIN_CONTROL_CANYON_CARVER.carve(tw, chunkX, chunkZ, chunkData, cache);
+        TERRAIN_CONTROL_SMALL_LAKE_GEN.populate(tw, chunkX, chunkZ, chunkData, cache);
         // After this whole song and dance, place bedrock in one operation
         chunkData.setRegion(0,TerraformGeneratorPlugin.injector.getMinY(), 0,
                 16,TerraformGeneratorPlugin.injector.getMinY()+1, 16, CommonMat.BEDROCK);

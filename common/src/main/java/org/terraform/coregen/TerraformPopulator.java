@@ -222,6 +222,11 @@ public class TerraformPopulator extends BlockPopulator {
         EnumSet<BiomeBank> banks = EnumSet.noneOf(BiomeBank.class);
 
         boolean[] canDecorate = StructureBufferDistanceHandler.canDecorateChunk(tw, data.getChunkX(), data.getChunkZ());
+        boolean schematicVegetationExclusion = StructureRegistry.suppressesVegetationForHGPvPSchematic(
+                tw,
+                data.getChunkX(),
+                data.getChunkZ()
+        );
 
         // Amethysts
         if(canDecorate[1])
@@ -243,7 +248,7 @@ public class TerraformPopulator extends BlockPopulator {
         }
 
         // Only decorate disruptive features if the structures allow for them
-        if (canDecorate[0]) {
+        if (canDecorate[0] && !schematicVegetationExclusion) {
             for (BiomeBank bank : banks) {
                 bank.getHandler().populateLargeItems(tw, random, data);
             }
@@ -270,5 +275,57 @@ public class TerraformPopulator extends BlockPopulator {
                 spop.populate(tw, data);
             }
         }
+        repairSpawnSurface(tw, data);
+    }
+
+    private void repairSpawnSurface(@NotNull TerraformWorld tw,
+                                    @NotNull PopulatorDataAbstract data) {
+        if (!TConfig.c.HEIGHT_MAP_SPAWN_SURFACE_REPAIR_ENABLED) return;
+
+        int minX = data.getChunkX() * 16;
+        int minZ = data.getChunkZ() * 16;
+        for (int x = minX; x < minX + 16; x++) {
+            for (int z = minZ; z < minZ + 16; z++) {
+                if (!HeightMap.isInsideSpawnCoreArea(x, z)) continue;
+
+                int surfaceY = HeightMap.getSpawnCoreSurfaceY(tw, x, z);
+                int requiredDepth = HeightMap.getSpawnCoreRequiredDepth(x, z);
+
+                BiomeBank biome = tw.getBiomeBank(x, surfaceY, z);
+                Material[] crust = biome.getHandler().getSurfaceCrust(tw.getHashedRand(712271, x, z));
+                Material topMaterial = crust.length == 0 ? Material.STONE : safeSurfaceMaterial(crust[0]);
+                Material subMaterial = crust.length > 1 ? safeSurfaceMaterial(crust[1]) : (topMaterial == Material.SAND ? Material.SANDSTONE : Material.DIRT);
+
+                // Fill from surfaceY down to surfaceY - requiredDepth + 1
+                for (int d = 0; d < requiredDepth; d++) {
+                    int targetY = surfaceY - d;
+                    if (!data.getType(x, targetY, z).isSolid()) {
+                        Material fillMat = (d == 0) ? topMaterial : (d <= 2 ? subMaterial : Material.STONE);
+                        data.setType(x, targetY, z, fillMat);
+                    }
+                }
+
+                // If the block right underneath the keel is open air, add natural rock bottom taper
+                int keelBaseY = surfaceY - requiredDepth;
+                if (!data.getType(x, keelBaseY, z).isSolid()) {
+                    data.setType(x, keelBaseY, z, Material.STONE);
+                    if (requiredDepth >= 5 && !data.getType(x, keelBaseY - 1, z).isSolid()) {
+                        data.setType(x, keelBaseY - 1, z, Material.COBBLESTONE);
+                    }
+                }
+            }
+        }
+    }
+
+    private Material safeSurfaceMaterial(@NotNull Material biomeSurface) {
+        return switch (biomeSurface) {
+            case SAND -> Material.SANDSTONE;
+            case RED_SAND -> Material.RED_SANDSTONE;
+            case GRAVEL -> Material.COBBLESTONE;
+            case GRASS_BLOCK, DIRT, COARSE_DIRT, ROOTED_DIRT, PODZOL, MYCELIUM,
+                 MUD, STONE, COBBLESTONE, SANDSTONE, RED_SANDSTONE, SNOW_BLOCK,
+                 WHITE_CONCRETE -> biomeSurface;
+            default -> Material.STONE;
+        };
     }
 }

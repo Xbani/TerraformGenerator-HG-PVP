@@ -140,13 +140,18 @@ public class PopulatorDataICA extends PopulatorDataICABiomeWriterAbstract {
     }
 
     @Override
-    public void addEntity(int rawX, int rawY, int rawZ, EntityType type) {
+    public void addEntity(float rawX, float rawY, float rawZ, EntityType type) {
         parent.addEntity(rawX, rawY, rawZ, type);
     }
 
     @Override
     public void setSpawner(int rawX, int rawY, int rawZ, EntityType type) {
         parent.setSpawner(rawX, rawY, rawZ, type);
+    }
+
+    @Override
+    public void setChargedCreeperSpawner(int rawX, int rawY, int rawZ) {
+        parent.setChargedCreeperSpawner(rawX, rawY, rawZ);
     }
 
     @Override
@@ -262,6 +267,11 @@ public class PopulatorDataICA extends PopulatorDataICABiomeWriterAbstract {
     @Override
     public @NotNull TerraformWorld getTerraformWorld() {
         return tw;
+    }
+
+    @Override
+    public boolean isInBound(int x, int y, int z) {
+        return x<<4 == chunkX && z<<4 == chunkZ;
     }
 
 }

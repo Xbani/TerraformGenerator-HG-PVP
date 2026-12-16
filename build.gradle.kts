@@ -1,6 +1,6 @@
 plugins {
     java;
-    id("io.papermc.paperweight.userdev") version "2.0.0-beta.19" apply false
+    id("io.papermc.paperweight.userdev") version "2.0.0-beta.21" apply false
 }
 
 subprojects {
@@ -9,6 +9,10 @@ subprojects {
     group = "org.terraform"
     repositories {
         mavenCentral()
+		
+		//For spigot local jars
+		mavenLocal()
+4
 		//For SpecialSource
 		maven("https://hub.spigotmc.org/nexus/content/repositories/public/")
         maven("https://repo.codemc.io/repository/nms/")

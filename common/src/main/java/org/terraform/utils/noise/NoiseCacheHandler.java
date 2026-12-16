@@ -17,10 +17,14 @@ public class NoiseCacheHandler {
     // set of storable things is bounded by this enum, there's
     // no reason to use a complex cache that frees things lazily - just store
     // everything and leave it there until the world is unloaded.
-    private static final ConcurrentHashMap<NoiseCacheKey, FastNoise> NOISE_CACHE = new ConcurrentHashMap<>();
+    // This is a concurrent hash map instead of a hashmap because there are
+    // some weird instances where the hashmap instance is thrown around different
+    // threads after unpacking.
+    private static final ThreadLocal<ConcurrentHashMap<NoiseCacheKey, FastNoise>> NOISE_CACHE = ThreadLocal.withInitial(
+            ConcurrentHashMap::new);
     public static void flushNoiseCaches(TerraformWorld tw){
-        for(NoiseCacheKey k:NOISE_CACHE.keySet()){
-            if(k.tw.equals(tw)) NOISE_CACHE.remove(k);
+        for(NoiseCacheKey k:NOISE_CACHE.get().keySet()){
+            if(k.tw.equals(tw)) NOISE_CACHE.get().remove(k);
         }
     }
 
@@ -29,10 +33,10 @@ public class NoiseCacheHandler {
                                               @NotNull Function<TerraformWorld, FastNoise> noiseFunction)
     {
         NoiseCacheKey key = new NoiseCacheKey(world, entry);
-        FastNoise noise = NOISE_CACHE.get(key);
+        FastNoise noise = NOISE_CACHE.get().get(key);
         if (noise == null) {
             noise = noiseFunction.apply(world);
-            NOISE_CACHE.put(key, noise);
+            NOISE_CACHE.get().put(key, noise);
         }
         return noise;
 
@@ -96,7 +100,10 @@ public class NoiseCacheHandler {
 
         BIOME_SWAMP_MUDNOISE,
 
+        BIOME_CAVE_LUSH_THRESHNOISE,
+        BIOME_CAVE_SULFUR_THRESHNOISE,
         BIOME_CAVECLUSTER_CIRCLENOISE,
+        BIOME_SULFURCAVE_BLOCKNOISE,
 
         BIOME_JAGGED_PEAKSNOISE,
 

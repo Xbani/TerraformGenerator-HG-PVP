@@ -2,6 +2,7 @@ package org.terraform.structure;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.terraform.data.CoordPair;
 import org.terraform.data.MegaChunk;
 import org.terraform.data.TerraformWorld;
 import org.terraform.main.TerraformGeneratorPlugin;
@@ -9,15 +10,18 @@ import org.terraform.main.config.TConfig;
 import org.terraform.structure.ancientcity.AncientCityPopulator;
 import org.terraform.structure.catacombs.CatacombsPopulator;
 import org.terraform.structure.caves.LargeCavePopulator;
+import org.terraform.structure.hgpvp.HGPvPSchematicPopulator;
 import org.terraform.structure.mineshaft.BadlandsMinePopulator;
 import org.terraform.structure.mineshaft.MineshaftPopulator;
 import org.terraform.structure.monument.MonumentPopulator;
 import org.terraform.structure.pillager.mansion.MansionPopulator;
 import org.terraform.structure.pillager.outpost.OutpostPopulator;
 import org.terraform.structure.pyramid.PyramidPopulator;
+import org.terraform.structure.pyramidhg.PyramidHGPopulator;
 import org.terraform.structure.small.DesertWellPopulator;
 import org.terraform.structure.small.WitchHutPopulator;
 import org.terraform.structure.small.buriedtreasure.BuriedTreasurePopulator;
+import org.terraform.structure.small.camp.AbandonedCampPopulator;
 import org.terraform.structure.small.dungeon.SmallDungeonPopulator;
 import org.terraform.structure.small.igloo.IglooPopulator;
 import org.terraform.structure.small.ruinedportal.RuinedPortalPopulator;
@@ -25,9 +29,12 @@ import org.terraform.structure.small.shipwreck.ShipwreckPopulator;
 import org.terraform.structure.stronghold.StrongholdPopulator;
 import org.terraform.structure.trailruins.TrailRuinsPopulator;
 import org.terraform.structure.trialchamber.TrialChamberPopulator;
+import org.terraform.structure.vanilla.VanillaDesertPyramidPopulator;
+import org.terraform.structure.vanilla.VanillaJungleTemplePopulator;
 import org.terraform.structure.village.VillagePopulator;
 import org.terraform.structure.villagehouse.VillageHousePopulator;
 import org.terraform.structure.warmoceanruins.WarmOceanRuinsPopulator;
+import org.terraform.utils.datastructs.ConcurrentLRUCache;
 import org.terraform.utils.version.Version;
 
 import java.util.*;
@@ -43,7 +50,78 @@ public class StructureRegistry {
     public static final Map<StructureType, SingleMegaChunkStructurePopulator[]> largeStructureRegistry = new EnumMap<>(
             StructureType.class);
     public static final Collection<MultiMegaChunkStructurePopulator> smallStructureRegistry = new ArrayList<>();
-    private static final HashMap<MegaChunkKey, SingleMegaChunkStructurePopulator[]> queryCache = new HashMap<>();
+    public static final Collection<HGPvPSchematicPopulator> hgpvpSchematicRegistry = new ArrayList<>();
+    private static final ConcurrentLRUCache<MegaChunkKey, SingleMegaChunkStructurePopulator[]> queryCache
+            = new ConcurrentLRUCache<>("structureQueryCache",50, (MegaChunkKey key)->{
+        TerraformWorld tw = key.tw;
+        MegaChunk mc = key.mc;
+        Random structRand = tw.getHashedRand(9, mc.getX(), mc.getZ());
+        int maxStructures = 3; // GenUtils.randInt(structRand, 1, TConfigOption.STRUCTURES_MEGACHUNK_MAXSTRUCTURES);
+        SingleMegaChunkStructurePopulator[] pops = new SingleMegaChunkStructurePopulator[maxStructures];
+        int size = 0;
+
+        // Check if there are any mega dungeons enabled
+        if (largeStructureRegistry.containsKey(StructureType.MEGA_DUNGEON)
+            && largeStructureRegistry.get(StructureType.MEGA_DUNGEON).length > 0)
+        {
+            // First check if the megadungeons can spawn. Shuffle the array first.
+            SingleMegaChunkStructurePopulator[] available = (SingleMegaChunkStructurePopulator[]) shuffleArray(
+                    structRand,
+                    largeStructureRegistry.get(StructureType.MEGA_DUNGEON)
+            );
+            for (SingleMegaChunkStructurePopulator pop : available) {
+                CoordPair coords = mc.getCenterBiomeSectionBlockCoords(); // pop.getCoordsFromMegaChunk(tw, mc);
+                if (coords == null) {
+                    continue;
+                }
+
+                if (TConfig.areStructuresEnabled() && pop.canSpawn(
+                        tw,
+                        coords.x() >> 4,
+                        coords.z() >> 4,
+                        mc.getCenterBiomeSection(tw).getBiomeBank()
+                ))
+                {
+                    pops[size] = pop;
+                    size++;
+                    break; // ONLY ONE MEGA DUNGEON.
+                }
+            }
+        }
+        // Mega Dungeon will be in slot 0 (highest priority). The others are backups.
+        // if (size == 0) {
+        // TerraformGeneratorPlugin.logger.info(ChatColor.YELLOW + "MC: " + mc.getX() + "," + mc.getZ() + " - No Mega Dungeon");
+        StructureType[] types = {StructureType.LARGE_CAVE, StructureType.VILLAGE, StructureType.LARGE_MISC};
+        types = (StructureType[]) shuffleArray(structRand, types);
+        for (StructureType type : types) {
+            if (largeStructureRegistry.containsKey(type)) {
+                for (SingleMegaChunkStructurePopulator pop : largeStructureRegistry.get(type)) {
+                    CoordPair coords = mc.getCenterBiomeSectionBlockCoords();
+                    if (TConfig.areStructuresEnabled() && pop.canSpawn(tw,
+                            coords.x() >> 4,
+                            coords.z() >> 4,
+                            mc.getCenterBiomeSection(tw).getBiomeBank()
+                    ))
+                    {
+                        pops[size] = pop;
+                        size++;
+                        break; // ONLY ONE OF EACH TYPE. Do not try to spawn multiple.
+                    }
+                }
+            }
+
+            // Stop trying if max structures is hit
+            if (size >= maxStructures) {
+                break;
+            }
+        }
+        // }
+
+        SingleMegaChunkStructurePopulator[] returnVal = new SingleMegaChunkStructurePopulator[size];
+        System.arraycopy(pops, 0, returnVal, 0, size);
+
+        return returnVal;
+    });
 
 
     public static void init() {
@@ -52,6 +130,7 @@ public class StructureRegistry {
         registerStructure(StructureType.VILLAGE, new OutpostPopulator());
 
         registerStructure(StructureType.MEGA_DUNGEON, new PyramidPopulator());
+        registerStructure(StructureType.MEGA_DUNGEON, new PyramidHGPopulator());
         registerStructure(StructureType.MEGA_DUNGEON, new MonumentPopulator());
         registerStructure(StructureType.MEGA_DUNGEON, new StrongholdPopulator());
         registerStructure(StructureType.MEGA_DUNGEON, new MansionPopulator());
@@ -67,6 +146,8 @@ public class StructureRegistry {
         registerStructure(StructureType.LARGE_MISC, new BadlandsMinePopulator());
         registerStructure(StructureType.LARGE_MISC, new WarmOceanRuinsPopulator());
         registerStructure(StructureType.LARGE_MISC, new TrailRuinsPopulator());
+        registerStructure(StructureType.LARGE_MISC, new VanillaDesertPyramidPopulator());
+        registerStructure(StructureType.LARGE_MISC, new VanillaJungleTemplePopulator());
 
         registerStructure(StructureType.SMALL, new SmallDungeonPopulator());
         registerStructure(StructureType.SMALL, new ShipwreckPopulator());
@@ -75,6 +156,16 @@ public class StructureRegistry {
         registerStructure(StructureType.SMALL, new IglooPopulator());
         registerStructure(StructureType.SMALL, new DesertWellPopulator());
         registerStructure(StructureType.SMALL, new WitchHutPopulator());
+        registerStructure(StructureType.SMALL, new AbandonedCampPopulator());
+
+        registerHGPvPSchematic(new HGPvPSchematicPopulator.AmongUsPopulator());
+        registerHGPvPSchematic(new HGPvPSchematicPopulator.BonfirePopulator());
+        registerHGPvPSchematic(new HGPvPSchematicPopulator.IronEggPopulator());
+        registerHGPvPSchematic(new HGPvPSchematicPopulator.JungleTemplePopulator());
+        registerHGPvPSchematic(new HGPvPSchematicPopulator.ReversedTreePopulator());
+        registerHGPvPSchematic(new HGPvPSchematicPopulator.SculkTreePopulator());
+        registerHGPvPSchematic(new HGPvPSchematicPopulator.SovietBunkerPopulator());
+        registerHGPvPSchematic(new HGPvPSchematicPopulator.WormTowerPopulator());
     }
 
     /**
@@ -99,87 +190,8 @@ public class StructureRegistry {
     public static SingleMegaChunkStructurePopulator[] getLargeStructureForMegaChunk(@NotNull TerraformWorld tw,
                                                                                     @NotNull MegaChunk mc)
     {
-        // TerraformGeneratorPlugin.logger.info("getLargeStructureForMegaChunkQuery: " + mc.getX() + "," + mc.getZ());
-        // Clear the cache if it gets big.
-        if (queryCache.size() > 50) {
-            queryCache.clear();
-        }
-        MegaChunkKey key = new MegaChunkKey(tw, mc);
-        // Don't re-calculate
-        if (queryCache.containsKey(key)) {
-            return queryCache.get(key);
-        }
-
-        Random structRand = tw.getHashedRand(9, mc.getX(), mc.getZ());
-        int maxStructures = 3; // GenUtils.randInt(structRand, 1, TConfigOption.STRUCTURES_MEGACHUNK_MAXSTRUCTURES);
-        SingleMegaChunkStructurePopulator[] pops = new SingleMegaChunkStructurePopulator[maxStructures];
-        int size = 0;
-
-        // Check if there are any mega dungeons enabled
-        if (largeStructureRegistry.containsKey(StructureType.MEGA_DUNGEON)
-            && largeStructureRegistry.get(StructureType.MEGA_DUNGEON).length > 0)
-        {
-            // First check if the megadungeons can spawn. Shuffle the array first.
-            SingleMegaChunkStructurePopulator[] available = (SingleMegaChunkStructurePopulator[]) shuffleArray(
-                    structRand,
-                    largeStructureRegistry.get(StructureType.MEGA_DUNGEON)
-            );
-            for (SingleMegaChunkStructurePopulator pop : available) {
-                int[] coords = mc.getCenterBiomeSectionBlockCoords(); // pop.getCoordsFromMegaChunk(tw, mc);
-                if (coords == null) {
-                    continue;
-                }
-
-                if (TConfig.areStructuresEnabled() && pop.canSpawn(
-                        tw,
-                        coords[0] >> 4,
-                        coords[1] >> 4,
-                        mc.getCenterBiomeSection(tw).getBiomeBank()
-                ))
-                {
-                    pops[size] = pop;
-                    size++;
-                    break; // ONLY ONE MEGA DUNGEON.
-                }
-            }
-        }
-        // Mega Dungeon will be in slot 0 (highest priority). The others are backups.
-        // if (size == 0) {
-        // TerraformGeneratorPlugin.logger.info(ChatColor.YELLOW + "MC: " + mc.getX() + "," + mc.getZ() + " - No Mega Dungeon");
-        StructureType[] types = {StructureType.LARGE_CAVE, StructureType.VILLAGE, StructureType.LARGE_MISC};
-        types = (StructureType[]) shuffleArray(structRand, types);
-        for (StructureType type : types) {
-            if (largeStructureRegistry.containsKey(type)) {
-                for (SingleMegaChunkStructurePopulator pop : largeStructureRegistry.get(type)) {
-                    int[] coords = mc.getCenterBiomeSectionBlockCoords();
-                    if (TConfig.areStructuresEnabled() && pop.canSpawn(tw,
-                            coords[0] >> 4,
-                            coords[1] >> 4,
-                            mc.getCenterBiomeSection(tw).getBiomeBank()
-                    ))
-                    {
-                        pops[size] = pop;
-                        size++;
-                        break; // ONLY ONE OF EACH TYPE. Do not try to spawn multiple.
-                    }
-                }
-            }
-
-            // Stop trying if max structures is hit
-            if (size >= maxStructures) {
-                break;
-            }
-        }
-        // }
-
-        SingleMegaChunkStructurePopulator[] returnVal = new SingleMegaChunkStructurePopulator[size];
-        System.arraycopy(pops, 0, returnVal, 0, size);
-
-        // cache
-        queryCache.put(key, returnVal);
-        return returnVal;
+        return queryCache.get(new MegaChunkKey(tw,mc));
     }
-
 
     // Implementing FisherYates shuffle
     private static Object @NotNull [] shuffleArray(@NotNull Random rand, Object[] ar) {
@@ -226,8 +238,29 @@ public class StructureRegistry {
 
     }
 
+    public static void registerHGPvPSchematic(@NotNull HGPvPSchematicPopulator populator) {
+        if (!populator.isEnabled()) {
+            return;
+        }
+        TerraformGeneratorPlugin.logger.info("[Structure Registry] Registered HG-PvP schematic: "
+                                             + populator.getSchematicFile());
+        hgpvpSchematicRegistry.add(populator);
+    }
+
+    public static boolean suppressesVegetationForHGPvPSchematic(@NotNull TerraformWorld tw,
+                                                                 int chunkX,
+                                                                 int chunkZ)
+    {
+        for (HGPvPSchematicPopulator populator : hgpvpSchematicRegistry) {
+            if (populator.suppressesVegetationInChunk(tw, chunkX, chunkZ)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static StructurePopulator @NotNull [] getAllPopulators() {
-        int size = smallStructureRegistry.size();
+        int size = smallStructureRegistry.size() + hgpvpSchematicRegistry.size();
         for (StructurePopulator[] types : largeStructureRegistry.values()) {
             size += types.length;
         }
@@ -236,6 +269,11 @@ public class StructureRegistry {
 
         // Account for all small structures
         for (StructurePopulator pop : smallStructureRegistry) {
+            pops[index] = pop;
+            index++;
+        }
+
+        for (StructurePopulator pop : hgpvpSchematicRegistry) {
             pops[index] = pop;
             index++;
         }

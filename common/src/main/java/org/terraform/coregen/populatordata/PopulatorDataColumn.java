@@ -65,7 +65,7 @@ public class PopulatorDataColumn extends PopulatorDataAbstract {
     }
 
     @Override
-    public void addEntity(int rawX, int rawY, int rawZ, EntityType type) {
+    public void addEntity(float rawX, float rawY, float rawZ, EntityType type) {
         if (rawX != constrainX || rawZ != constrainZ) {
             throw new IllegalArgumentException("Column Constraint Write Violation");
         }
@@ -91,6 +91,11 @@ public class PopulatorDataColumn extends PopulatorDataAbstract {
     }
 
     @Override
+    public void setChargedCreeperSpawner(int rawX, int rawY, int rawZ) {
+        delegate.setChargedCreeperSpawner(rawX, rawY, rawZ);
+    }
+
+    @Override
     public void lootTableChest(int x, int y, int z, TerraLootTable table) {
         if (x != constrainX || z != constrainZ) {
             throw new IllegalArgumentException("Column Constraint Write Violation");
@@ -101,5 +106,10 @@ public class PopulatorDataColumn extends PopulatorDataAbstract {
     @Override
     public @NotNull TerraformWorld getTerraformWorld() {
         return delegate.getTerraformWorld();
+    }
+
+    @Override
+    public boolean isInBound(int x, int y, int z) {
+        return x == constrainX && z == constrainZ;
     }
 }

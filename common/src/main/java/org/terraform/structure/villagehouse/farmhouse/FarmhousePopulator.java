@@ -12,10 +12,7 @@ import org.bukkit.entity.EntityType;
 import org.jetbrains.annotations.NotNull;
 import org.terraform.biome.BiomeBank;
 import org.terraform.coregen.populatordata.PopulatorDataAbstract;
-import org.terraform.data.MegaChunk;
-import org.terraform.data.SimpleBlock;
-import org.terraform.data.TerraformWorld;
-import org.terraform.data.Wall;
+import org.terraform.data.*;
 import org.terraform.main.TerraformGeneratorPlugin;
 import org.terraform.main.config.TConfig;
 import org.terraform.schematic.TerraSchematic;
@@ -38,9 +35,9 @@ public class FarmhousePopulator extends VillageHousePopulator {
         }
 
         MegaChunk mc = new MegaChunk(data.getChunkX(), data.getChunkZ());
-        int[] coords = mc.getCenterBiomeSectionBlockCoords(); // getCoordsFromMegaChunk(tw, mc);
-        int x = coords[0];// data.getChunkX()*16 + random.nextInt(16);
-        int z = coords[1];// data.getChunkZ()*16 + random.nextInt(16);
+        CoordPair coords = mc.getCenterBiomeSectionBlockCoords(); // getCoordsFromMegaChunk(tw, mc);
+        int x = coords.x();// data.getChunkX()*16 + random.nextInt(16);
+        int z = coords.z();// data.getChunkZ()*16 + random.nextInt(16);
         int height = GenUtils.getHighestGround(data, x, z);
         spawnFarmHouse(tw, this.getHashedRandom(tw, data.getChunkX(), data.getChunkZ()), data, x, height + 1, z);
     }
@@ -93,7 +90,7 @@ public class FarmhousePopulator extends VillageHousePopulator {
                                 Material.COBBLESTONE,
                                 Material.COBBLESTONE,
                                 Material.COBBLESTONE,
-                                Material.MOSSY_COBBLESTONE
+                                Material.GRAVEL
                         );
                     }
                     else if (data.getType(x + nx, y - 1, z + nz).toString().contains("LOG")) {
@@ -167,7 +164,7 @@ public class FarmhousePopulator extends VillageHousePopulator {
         b.setType(GenUtils.randChoice(rand, Material.STONE_BRICKS, Material.MOSSY_STONE_BRICKS));
         b.getUp().setType(GenUtils.randChoice(rand, Material.COBBLESTONE_WALL, Material.MOSSY_COBBLESTONE_WALL));
         b.getUp(2).setType(GenUtils.randChoice(rand, Material.COBBLESTONE_WALL, Material.MOSSY_COBBLESTONE_WALL));
-        b.getUp(3).setType(GenUtils.randChoice(rand, Material.COBBLESTONE, Material.MOSSY_COBBLESTONE));
+        b.getUp(3).setType(GenUtils.randChoice(rand, Material.COBBLESTONE, Material.GRAVEL));
         b.getUp(4).setType(Material.CAMPFIRE);
         b.getUp(5).setType(GenUtils.randChoice(rand, Material.STONE_BRICKS, Material.MOSSY_STONE_BRICKS));
         for (BlockFace face : BlockUtils.directBlockFaces) {
@@ -299,7 +296,7 @@ public class FarmhousePopulator extends VillageHousePopulator {
                                 nx + x,
                                 height,
                                 nz + z,
-                                GenUtils.randChoice(random, Material.COBBLESTONE, Material.MOSSY_COBBLESTONE)
+                                GenUtils.randChoice(random, Material.COBBLESTONE, Material.GRAVEL)
                         );
                     }
                 }

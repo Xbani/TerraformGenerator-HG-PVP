@@ -4,6 +4,8 @@ import org.avarion.yaml.*;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 
 @YamlFile(lenient = Leniency.LENIENT)
@@ -16,11 +18,20 @@ public class TConfig extends YamlFileInterface {
         }
     }
 
+    @YamlKey("generation.mode")
+    @YamlComment("normal or floating-islands; generator id floating-islands also selects the texture mode per world")
+    public String GENERATION_MODE = "normal";
+
     // -=[HEIGHTMAP]=-
     @YamlKey("heightmap.core-frequency")
+    @YamlComment("A higher core frequency causes land height to vary in shorter distance.")
     public float HEIGHT_MAP_CORE_FREQUENCY = 0.003f;
     @YamlKey("heightmap.river-frequency")
+    @YamlComment("A higher frequency means thinner, but closer rivers.")
     public float HEIGHT_MAP_RIVER_FREQUENCY = 0.005f;
+    @YamlKey("heightmap.rivers-enabled")
+    @YamlComment("Set to false to disable rivers entirely.")
+    public boolean HEIGHT_MAP_RIVERS_ENABLED = true;
     @YamlKey("heightmap.land-height-amplifier")
     public float HEIGHT_MAP_LAND_HEIGHT_AMPLIFIER = 1f;
     @YamlKey("heightmap.sea-level")
@@ -32,8 +43,32 @@ public class TConfig extends YamlFileInterface {
     public boolean HEIGHT_MAP_BEDROCK_LAVA = false;
     @YamlKey("heightmap.bedrock-density")
     public int HEIGHT_MAP_BEDROCK_DENSITY = 70;
+    @YamlKey("heightmap.spawn.mode")
+    public String HEIGHT_MAP_SPAWN_MODE = "simple";
+    @YamlKey("heightmap.spawn.center-x")
+    public int HEIGHT_MAP_SPAWN_CENTER_X = 0;
+    @YamlKey("heightmap.spawn.center-z")
+    public int HEIGHT_MAP_SPAWN_CENTER_Z = 0;
     @YamlKey("heightmap.spawn-flat-radius")
     public int HEIGHT_MAP_SPAWN_FLAT_RADIUS = -1;
+    @YamlKey("heightmap.spawn.advanced.radius")
+    public int HEIGHT_MAP_SPAWN_ADVANCED_RADIUS = 36;
+    @YamlKey("heightmap.spawn.advanced.center-y")
+    public int HEIGHT_MAP_SPAWN_ADVANCED_CENTER_Y = 68;
+    @YamlKey("heightmap.spawn.advanced.edge-y")
+    public int HEIGHT_MAP_SPAWN_ADVANCED_EDGE_Y = 72;
+    @YamlKey("heightmap.spawn.advanced.blend-distance")
+    public int HEIGHT_MAP_SPAWN_ADVANCED_BLEND_DISTANCE = 16;
+    @YamlKey("heightmap.spawn.surface-repair.enabled")
+    public boolean HEIGHT_MAP_SPAWN_SURFACE_REPAIR_ENABLED = false;
+    @YamlKey("heightmap.flat_river.enabled")
+    public boolean HEIGHT_MAP_FLAT_RIVER_ENABLED = true;
+    @YamlKey("heightmap.flat_river.max-depth")
+    public int HEIGHT_MAP_FLAT_RIVER_MAX_DEPTH = 3;
+    @YamlKey("heightmap.flat_swamp.enabled")
+    public boolean HEIGHT_MAP_FLAT_SWAMP_ENABLED = true;
+    @YamlKey("heightmap.flat_swamp.min-water-depth")
+    public int HEIGHT_MAP_FLAT_SWAMP_MIN_WATER_DEPTH = 1;
 
     // -=[CLIMATES]=-
     @YamlKey("climate.humid-vegetation.minimum-temperature")
@@ -122,6 +157,10 @@ public class TConfig extends YamlFileInterface {
     public int BIOME_CAVE_CRYSTALLINECLUSTER_MINSIZE = 7;
     @YamlKey("biome.cave.crystalline-cluster.maxsize")
     public int BIOME_CAVE_CRYSTALLINECLUSTER_MAXSIZE = 11;
+    @YamlKey("biome.cave.fluid-cluster.minsize")
+    public int BIOME_CAVE_FLUIDCLUSTER_MINSIZE = 7;
+    @YamlKey("biome.cave.fluid-cluster.maxsize")
+    public int BIOME_CAVE_FLUIDCLUSTER_MAXSIZE = 11;
     @YamlKey("biome.cave.dripstone-cluster.separation")
     public int BIOME_CAVE_DRIPSTONECLUSTER_SEPARATION = 64;
     @YamlKey("biome.cave.dripstone-cluster.separation-maxpertub")
@@ -130,18 +169,32 @@ public class TConfig extends YamlFileInterface {
     public int BIOME_CAVE_DRIPSTONECLUSTER_MINSIZE = 5;
     @YamlKey("biome.cave.dripstone-cluster.maxsize")
     public int BIOME_CAVE_DRIPSTONECLUSTER_MAXSIZE = 11;
-    @YamlKey("biome.cave.lush-cluster.separation")
-    public int BIOME_CAVE_LUSHCLUSTER_SEPARATION = 64;
-    @YamlKey("biome.cave.lush-cluster.separation-maxpertub")
-    public double BIOME_CAVE_LUSHCLUSTER_MAXPERTUB = 0.35d;
-    @YamlKey("biome.cave.lush-cluster.minsize")
-    public int BIOME_CAVE_LUSHCLUSTER_MINSIZE = 10;
-    @YamlKey("biome.cave.lush-cluster.maxsize")
-    public int BIOME_CAVE_LUSHCLUSTER_MAXSIZE = 15;
+
+    @YamlComment("Decrease the number to make lush caves smaller")
+    @YamlKey("biome.cave.lush-cluster.threshold")
+    public float BIOME_CAVE_LUSH_THRESHOLD = 0.68f;
+
+    @YamlComment("Decrease the number to make lush caves more spaced out AND bigger")
+    @YamlKey("biome.cave.lush-cluster.frequency")
+    public float BIOME_CAVE_LUSH_FREQUENCY = 0.010f;
+
+    @YamlComment("Decrease the number to make sulfur caves smaller")
+    @YamlKey("biome.cave.sulfur-cluster.threshold")
+    public float BIOME_CAVE_SULFUR_THRESHOLD = 0.8f;
+
+    @YamlComment("Decrease the number to make sulfur caves more spaced out AND bigger")
+    @YamlKey("biome.cave.sulfur-cluster.frequency")
+    public float BIOME_CAVE_SULFUR_FREQUENCY = 0.0015f;
+
+    @YamlComment("Chance for a sulfur spring to spawn for each block. Bounded between 0 and 1")
+    @YamlKey("biome.cave.sulfur-cluster.spring-chance")
+    public double BIOME_CAVE_SULFUR_SPRING_CHANCE = 0.002f;
+
     @YamlKey("biome.deep-oceanic-threshold")
     public float BIOME_DEEP_OCEANIC_THRESHOLD = 27f;
     @YamlKey("biome.dithering")
     public double BIOME_DITHER = 0.04d;
+    @YamlComment("Controls the size of each biome. Changing this also changes the distance between each structure. The default 7 means that each biome is 2^7=128 blocks wide.")
     @YamlKey("biome.biomesection-bitshifts")
     public int BIOME_SECTION_BITSHIFTS = 7;
     @YamlKey("biome.clay-deposit-radius")
@@ -284,6 +337,8 @@ public class TConfig extends YamlFileInterface {
     public double BIOME_BADLANDS_PLATEAU_COMMONNESS = 0.18d;
     @YamlKey("biome.taiga.weight")
     public int BIOME_TAIGA_WEIGHT = 6;
+    @YamlKey("biome.dappledforest.weight")
+    public int BIOME_DAPPLEDFOREST_WEIGHT = 3;
     @YamlKey("biome.cherrygrove.weight")
     public int BIOME_CHERRYGROVE_WEIGHT = 3;
     @YamlKey("biome.scarletforest.weight")
@@ -320,6 +375,8 @@ public class TConfig extends YamlFileInterface {
     public boolean TREES_TAIGA_BIG_ENABLED = true;
     @YamlKey("trees.big-forest-trees.enabled")
     public boolean TREES_FOREST_BIG_ENABLED = true;
+    @YamlKey("trees.big-dappledforest-trees.enabled")
+    public boolean TREES_DAPPLEDFOREST_BIG_ENABLED = true;
     @YamlKey("trees.big-savanna-trees.enabled")
     public boolean TREES_SAVANNA_BIG_ENABLED = true;
     @YamlKey("trees.big-birch-trees.enabled")
@@ -373,16 +430,160 @@ public class TConfig extends YamlFileInterface {
     @YamlKey("dev-stuff.vanilla-disable-locate")
     public boolean DEVSTUFF_VANILLA_LOCATE_DISABLE = false;
 
+    @YamlComment("DOES NOT CHANGE WORLD HEIGHT. This is a dev option for overriding height limits to work with height-changing datapacks.")
+    @YamlKey("dev-stuff.override-min-height")
+    public int DEVSTUFF_OVERRIDE_MINHEIGHT = -64;
+    @YamlComment("DOES NOT CHANGE WORLD HEIGHT. This is a dev option for overriding height limits to work with height-changing datapacks.")
+    @YamlKey("dev-stuff.override-max-height")
+    public int DEVSTUFF_OVERRIDE_MAXHEIGHT = 320;
+
     // -=[CAVES]=-
     @YamlKey("caves.allow-flooded-caves")
     public boolean CAVES_ALLOW_FLOODED_CAVES = false;
+
+    @YamlComment("Bounded from 0.0 to 1.0. At 1.0, caves are completely blocked at a 200 block radius around each structure. Otherwise, caves gradually shrink towards large structures (even if they're on land). Does not apply to Strongholds.")
+    @YamlKey("caves.structure-suppression-threshold")
+    public float CAVES_STRUCTURE_SUPPRESSION_THRESHOLD = 0.5f;
+
+    @YamlComment("Controls the size of cave caverns underground. Make it even lower (more negative) to shrink caves and vice versa.")
+    @YamlKey("caves.noisecabves.cheesecave-threshold")
+    public float CAVES_NOISECAVES_CHEESECAVE_THRESHOLD = -0.3f;
+    @YamlComment("Controls the size of noise ravines. Make it even lower (more negative) to shrink noise ravines and vice versa.")
+    @YamlKey("caves.noisecabves.noiseravine-threshold")
+    public float CAVES_NOISECAVES_NOISERAVINE_THRESHOLD = -1.3f;
+
     // CAVES_ALLOW_FLOODED_RAVINES("caves.allow-flooded-ravines",true),
+    @YamlComment("TerrainControl 2.7.2 canyon/ravine algorithm port. Disable this to keep only TerraformGenerator's noise ravines.")
+    @YamlKey("caves.terrain-control-canyons.enabled")
+    public boolean CAVES_TERRAIN_CONTROL_CANYONS_ENABLED = false;
+    @YamlComment("Percent chance per source chunk, same meaning as TerrainControl CanyonRarity.")
+    @YamlKey("caves.terrain-control-canyons.rarity")
+    public int CAVES_TERRAIN_CONTROL_CANYONS_RARITY = 2;
+    @YamlKey("caves.terrain-control-canyons.min-altitude")
+    public int CAVES_TERRAIN_CONTROL_CANYONS_MIN_ALTITUDE = 20;
+    @YamlKey("caves.terrain-control-canyons.max-altitude")
+    public int CAVES_TERRAIN_CONTROL_CANYONS_MAX_ALTITUDE = 68;
+    @YamlKey("caves.terrain-control-canyons.min-length")
+    public int CAVES_TERRAIN_CONTROL_CANYONS_MIN_LENGTH = 84;
+    @YamlKey("caves.terrain-control-canyons.max-length")
+    public int CAVES_TERRAIN_CONTROL_CANYONS_MAX_LENGTH = 112;
+    @YamlComment("Vertical scale of a canyon. TerrainControl default is 3.0.")
+    @YamlKey("caves.terrain-control-canyons.depth")
+    public double CAVES_TERRAIN_CONTROL_CANYONS_DEPTH = 3.0d;
+    @YamlComment("Number of independent canyon paths per triggered source chunk. TerrainControl hardcodes this to 1.")
+    @YamlKey("caves.terrain-control-canyons.levels")
+    public int CAVES_TERRAIN_CONTROL_CANYONS_LEVELS = 1;
+    @YamlKey("caves.terrain-control-canyons.lava-level")
+    public int CAVES_TERRAIN_CONTROL_CANYONS_LAVA_LEVEL = 10;
+    @YamlKey("caves.terrain-control-canyons.allow-flooded")
+    public boolean CAVES_TERRAIN_CONTROL_CANYONS_ALLOW_FLOODED = false;
+    @YamlComment("TerrainControl 2.7.2 SmallLake resource algorithm port. Disabled by default.")
+    @YamlKey("caves.terrain-control-small-lakes.enabled")
+    public boolean CAVES_TERRAIN_CONTROL_SMALL_LAKES_ENABLED = false;
+    @YamlKey("caves.terrain-control-small-lakes.water.enabled")
+    public boolean CAVES_TERRAIN_CONTROL_SMALL_LAKES_WATER_ENABLED = true;
+    @YamlKey("caves.terrain-control-small-lakes.water.frequency")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_WATER_FREQUENCY = 4;
+    @YamlKey("caves.terrain-control-small-lakes.water.rarity")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_WATER_RARITY = 7;
+    @YamlKey("caves.terrain-control-small-lakes.water.min-altitude")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_WATER_MIN_ALTITUDE = 8;
+    @YamlKey("caves.terrain-control-small-lakes.water.max-altitude")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_WATER_MAX_ALTITUDE = 120;
+    @YamlKey("caves.terrain-control-small-lakes.water.min-ellipsoids")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_WATER_MIN_ELLIPSOIDS = 4;
+    @YamlKey("caves.terrain-control-small-lakes.water.max-ellipsoids")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_WATER_MAX_ELLIPSOIDS = 7;
+    @YamlKey("caves.terrain-control-small-lakes.water.horizontal-size-min")
+    public double CAVES_TERRAIN_CONTROL_SMALL_LAKES_WATER_HORIZONTAL_SIZE_MIN = 3.0d;
+    @YamlKey("caves.terrain-control-small-lakes.water.horizontal-size-max")
+    public double CAVES_TERRAIN_CONTROL_SMALL_LAKES_WATER_HORIZONTAL_SIZE_MAX = 9.0d;
+    @YamlKey("caves.terrain-control-small-lakes.water.vertical-size-min")
+    public double CAVES_TERRAIN_CONTROL_SMALL_LAKES_WATER_VERTICAL_SIZE_MIN = 2.0d;
+    @YamlKey("caves.terrain-control-small-lakes.water.vertical-size-max")
+    public double CAVES_TERRAIN_CONTROL_SMALL_LAKES_WATER_VERTICAL_SIZE_MAX = 6.0d;
+    @YamlKey("caves.terrain-control-small-lakes.lava.enabled")
+    public boolean CAVES_TERRAIN_CONTROL_SMALL_LAKES_LAVA_ENABLED = true;
+    @YamlKey("caves.terrain-control-small-lakes.lava.frequency")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_LAVA_FREQUENCY = 2;
+    @YamlKey("caves.terrain-control-small-lakes.lava.rarity")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_LAVA_RARITY = 1;
+    @YamlKey("caves.terrain-control-small-lakes.lava.min-altitude")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_LAVA_MIN_ALTITUDE = 8;
+    @YamlKey("caves.terrain-control-small-lakes.lava.max-altitude")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_LAVA_MAX_ALTITUDE = 120;
+    @YamlKey("caves.terrain-control-small-lakes.lava.min-ellipsoids")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_LAVA_MIN_ELLIPSOIDS = 4;
+    @YamlKey("caves.terrain-control-small-lakes.lava.max-ellipsoids")
+    public int CAVES_TERRAIN_CONTROL_SMALL_LAKES_LAVA_MAX_ELLIPSOIDS = 7;
+    @YamlKey("caves.terrain-control-small-lakes.lava.horizontal-size-min")
+    public double CAVES_TERRAIN_CONTROL_SMALL_LAKES_LAVA_HORIZONTAL_SIZE_MIN = 3.0d;
+    @YamlKey("caves.terrain-control-small-lakes.lava.horizontal-size-max")
+    public double CAVES_TERRAIN_CONTROL_SMALL_LAKES_LAVA_HORIZONTAL_SIZE_MAX = 9.0d;
+    @YamlKey("caves.terrain-control-small-lakes.lava.vertical-size-min")
+    public double CAVES_TERRAIN_CONTROL_SMALL_LAKES_LAVA_VERTICAL_SIZE_MIN = 2.0d;
+    @YamlKey("caves.terrain-control-small-lakes.lava.vertical-size-max")
+    public double CAVES_TERRAIN_CONTROL_SMALL_LAKES_LAVA_VERTICAL_SIZE_MAX = 6.0d;
 
     // -=[STRUCTURES]=-
+    @YamlComment("This controls the distance between each large structure. By default, each biome section is 128 blocks wide")
     @YamlKey("structures.technical.megachunk.numbiomesections")
     public int STRUCTURES_MEGACHUNK_NUMBIOMESECTIONS = 4;
     @YamlKey("structures.technical.megachunk.max-structures-per-megachunk")
     public int STRUCTURES_MEGACHUNK_MAXSTRUCTURES = 3;
+
+    // -=[HG-PVP SCHEMATICS]=-
+    @YamlComment("WorldEdit schematic filenames enabled for HG-PvP custom generation. Remove an entry to disable it.")
+    @YamlKey("structures.hgpvp-schematics.active")
+    public List<String> STRUCTURES_HGPVP_SCHEMATICS_ACTIVE = new ArrayList<>(List.of(
+            "AmongUs.schem",
+            "Bonfire.schem",
+            "IronEgg.schem",
+            "JungleTemple.schem",
+            "ReversedTree.schem",
+            "SculkTree.schem",
+            "Sovietbunker.schem",
+            "WormTower.schem"
+    ));
+    @YamlComment("Deterministic chance from 0.0 to 1.0. AmongUs is only tested once at its fixed coordinates.")
+    @YamlKey("structures.hgpvp-schematics.among-us.spawn-ratio")
+    public double STRUCTURES_HGPVP_AMONG_US_SPAWNRATIO = 0.001d;
+    @YamlKey("structures.hgpvp-schematics.among-us.x")
+    public int STRUCTURES_HGPVP_AMONG_US_X = 120;
+    @YamlKey("structures.hgpvp-schematics.among-us.z")
+    public int STRUCTURES_HGPVP_AMONG_US_Z = 120;
+    @YamlKey("structures.hgpvp-schematics.among-us.y-offset")
+    public int STRUCTURES_HGPVP_AMONG_US_Y_OFFSET = -2;
+    @YamlKey("structures.hgpvp-schematics.bonfire.spawn-ratio")
+    public double STRUCTURES_HGPVP_BONFIRE_SPAWNRATIO = 0.65d;
+    @YamlKey("structures.hgpvp-schematics.bonfire.y-offset")
+    public int STRUCTURES_HGPVP_BONFIRE_Y_OFFSET = 0;
+    @YamlKey("structures.hgpvp-schematics.iron-egg.spawn-ratio")
+    public double STRUCTURES_HGPVP_IRON_EGG_SPAWNRATIO = 0.08d;
+    @YamlKey("structures.hgpvp-schematics.iron-egg.y-offset")
+    public int STRUCTURES_HGPVP_IRON_EGG_Y_OFFSET = -2;
+    @YamlComment("Set to -1.0 to inherit structures.pyramid.spawn-ratio, or use a value from 0.0 to 1.0.")
+    @YamlKey("structures.hgpvp-schematics.jungle-temple.spawn-ratio")
+    public double STRUCTURES_HGPVP_JUNGLE_TEMPLE_SPAWNRATIO = -1.0d;
+    @YamlKey("structures.hgpvp-schematics.jungle-temple.y-offset")
+    public int STRUCTURES_HGPVP_JUNGLE_TEMPLE_Y_OFFSET = 0;
+    @YamlKey("structures.hgpvp-schematics.reversed-tree.spawn-ratio")
+    public double STRUCTURES_HGPVP_REVERSED_TREE_SPAWNRATIO = 0.10d;
+    @YamlKey("structures.hgpvp-schematics.reversed-tree.y-offset")
+    public int STRUCTURES_HGPVP_REVERSED_TREE_Y_OFFSET = 0;
+    @YamlKey("structures.hgpvp-schematics.sculk-tree.spawn-ratio")
+    public double STRUCTURES_HGPVP_SCULK_TREE_SPAWNRATIO = 0.20d;
+    @YamlKey("structures.hgpvp-schematics.sculk-tree.y-offset")
+    public int STRUCTURES_HGPVP_SCULK_TREE_Y_OFFSET = 0;
+    @YamlKey("structures.hgpvp-schematics.soviet-bunker.spawn-ratio")
+    public double STRUCTURES_HGPVP_SOVIET_BUNKER_SPAWNRATIO = 0.12d;
+    @YamlKey("structures.hgpvp-schematics.soviet-bunker.y-offset")
+    public int STRUCTURES_HGPVP_SOVIET_BUNKER_Y_OFFSET = 0;
+    @YamlKey("structures.hgpvp-schematics.worm-tower.spawn-ratio")
+    public double STRUCTURES_HGPVP_WORM_TOWER_SPAWNRATIO = 0.25d;
+    @YamlKey("structures.hgpvp-schematics.worm-tower.y-offset")
+    public int STRUCTURES_HGPVP_WORM_TOWER_Y_OFFSET = 0;
+
     @YamlKey("structures.mansion.enabled")
     public boolean STRUCTURES_MANSION_ENABLED = true;
     @YamlKey("structures.mansion.size")
@@ -415,6 +616,21 @@ public class TConfig extends YamlFileInterface {
     public boolean STRUCTURES_PYRAMID_SPAWN_ELDER_GUARDIAN = true;
     @YamlKey("structures.pyramid.suspicious-sand-per-antechamber")
     public int STRUCTURES_PYRAMID_SUSPICIOUS_SAND_COUNT_PER_ANTECHAMBER = 4;
+    @YamlKey("structures.pyramid-hg.enabled")
+    public boolean STRUCTURES_PYRAMID_HG_ENABLED = false;
+    @YamlKey("structures.pyramid-hg.spawn-ratio")
+    public double STRUCTURES_PYRAMID_HG_SPAWNRATIO = 0.3d;
+    @YamlComment("Chance from 0.0 to 1.0 for each main-room chest to be trapped.")
+    @YamlKey("structures.pyramid-hg.trapped-chest-chance")
+    public double STRUCTURES_PYRAMID_HG_TRAPPED_CHEST_CHANCE = 0.125d;
+    @YamlKey("structures.vanilla-desert-pyramid.enabled")
+    public boolean STRUCTURES_VANILLA_DESERT_PYRAMID_ENABLED = true;
+    @YamlKey("structures.vanilla-desert-pyramid.spawn-ratio")
+    public double STRUCTURES_VANILLA_DESERT_PYRAMID_SPAWNRATIO = 0.3d;
+    @YamlKey("structures.vanilla-jungle-temple.enabled")
+    public boolean STRUCTURES_VANILLA_JUNGLE_TEMPLE_ENABLED = true;
+    @YamlKey("structures.vanilla-jungle-temple.spawn-ratio")
+    public double STRUCTURES_VANILLA_JUNGLE_TEMPLE_SPAWNRATIO = 0.3d;
     @YamlKey("structures.villagehouse.spawnratio")
     public double STRUCTURES_VILLAGEHOUSE_SPAWNRATIO = 0.8d;
     @YamlKey("structures.mountainhouse.enabled")
@@ -479,6 +695,12 @@ public class TConfig extends YamlFileInterface {
     public boolean STRUCTURES_RUINEDPORTAL_ENABLED = true;
     @YamlKey("structures.ruinedportal.count-per-megachunk")
     public int STRUCTURES_RUINEDPORTAL_COUNT_PER_MEGACHUNK = 1;
+    @YamlKey("structures.abandonedcamp.enabled")
+    public boolean STRUCTURES_ABANDONEDCAMP_ENABLED = true;
+    @YamlKey("structures.abandonedcamp.spawnratio")
+    public double STRUCTURES_ABANDONEDCAMP_SPAWNRATIO = 0.7d;
+    @YamlKey("structures.abandonedcamp.count-per-megachunk")
+    public int STRUCTURES_ABANDONEDCAMP_COUNT_PER_MEGACHUNK = 1;
     @YamlKey("structures.igloo.spawnratio")
     public double STRUCTURES_IGLOO_SPAWNRATIO = 0.8d;
     @YamlKey("structures.igloo.enabled")
@@ -973,6 +1195,28 @@ public class TConfig extends YamlFileInterface {
     @YamlComment("What language file should be used?")
     @YamlKey("lang")
     public String LANGUAGE_FILE = "eng.yml";
+
+    @YamlKey("heightmap.flatten-cuboid.enabled")
+    public boolean HEIGHT_MAP_FLATTEN_CUBOID_ENABLED = false;
+
+    @YamlKey("heightmap.flatten-cuboid.min-x")
+    public int HEIGHT_MAP_FLATTEN_CUBOID_MIN_X = -500;
+
+    @YamlKey("heightmap.flatten-cuboid.min-z")
+    public int HEIGHT_MAP_FLATTEN_CUBOID_MIN_Z = -500;
+
+    @YamlKey("heightmap.flatten-cuboid.max-x")
+    public int HEIGHT_MAP_FLATTEN_CUBOID_MAX_X = 500;
+
+    @YamlKey("heightmap.flatten-cuboid.max-z")
+    public int HEIGHT_MAP_FLATTEN_CUBOID_MAX_Z = 500;
+
+    @YamlKey("heightmap.flatten-cuboid.y")
+    public int HEIGHT_MAP_FLATTEN_CUBOID_Y = 64;
+
+    @YamlKey("heightmap.flatten-cuboid.fade-distance")
+    public int HEIGHT_MAP_FLATTEN_CUBOID_FADE_DISTANCE = 12;
+
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     public static boolean areCavesEnabled() {

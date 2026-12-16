@@ -11,11 +11,16 @@ import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import org.terraform.biome.BiomeBank;
+import org.terraform.coregen.floating.FloatingIslandGenerator;
+import org.terraform.coregen.floating.FloatingIslandSettings;
 import org.terraform.coregen.ChunkCache;
 import org.terraform.coregen.HeightMap;
 import org.terraform.coregen.NMSInjectorAbstract;
 import org.terraform.coregen.TerraformPopulator;
 import org.terraform.coregen.bukkit.TerraformGenerator;
+import org.terraform.coregen.folia.AbstractScheduler;
+import org.terraform.coregen.folia.SpigotScheduler;
+import org.terraform.coregen.folia.FoliaScheduler;
 import org.terraform.coregen.populatordata.PopulatorDataPostGen;
 import org.terraform.data.SimpleChunkLocation;
 import org.terraform.data.TerraformWorld;
@@ -44,6 +49,7 @@ import java.util.Set;
 
 public class TerraformGeneratorPlugin extends JavaPlugin implements Listener {
 
+    public static AbstractScheduler taskScheduler;
     public static final Set<String> INJECTED_WORLDS = new HashSet<>();
     public static final @NotNull PrivateFieldHandler privateFieldHandler;
     public static TLogger logger;
@@ -77,27 +83,25 @@ public class TerraformGeneratorPlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         super.onEnable();
-        GenUtils.initGenUtils();
-        BlockUtils.initBlockUtils();
         instance = this;
+        FloatingIslandGenerator.clearWorlds();
+        taskScheduler = isPaperOrFolia() ? new FoliaScheduler() : new SpigotScheduler();
 
         try {
             TConfig.init(new File(getDataFolder(), "config.yml"));
         }
         catch (IOException e) {
             getLogger().severe("Failed to load config.yml: " + e.getMessage());
-            getPluginLoader().disablePlugin(this);
+            Bukkit.getPluginManager().disablePlugin(this);
             return;
         }
 
         logger = new TLogger();
         lang = new LanguageManager(this, TConfig.c);
 
-        // Initiate the height map flat radius value
-        HeightMap.spawnFlatRadiusSquared = TConfig.c.HEIGHT_MAP_SPAWN_FLAT_RADIUS;
-        if (HeightMap.spawnFlatRadiusSquared > 0) {
-            HeightMap.spawnFlatRadiusSquared *= HeightMap.spawnFlatRadiusSquared;
-        }
+        GenUtils.initGenUtils();
+        BlockUtils.initBlockUtils();
+        HeightMap.initSpawnArea();
 
         BiomeBank.initSinglesConfig(); // Initiates single biome modes.
 
@@ -137,8 +141,7 @@ public class TerraformGeneratorPlugin extends JavaPlugin implements Listener {
         new TerraformCommandManager(this, "terraform", "terra");
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(new SchematicListener(), this);
-        String version = Version.VERSION.getPackName();
-        logger.stdout("Detected version: " + version + ", packName: " + Version.VERSION.getPackName());
+        logger.stdout("Detected version: " + Version.VERSION_STRING + ", plugin will use Version."+ Version.VERSION + ", packName: " + Version.VERSION.getPackName());
         try {
             injector = Version.getInjector();
             if (injector != null) {
@@ -181,6 +184,7 @@ public class TerraformGeneratorPlugin extends JavaPlugin implements Listener {
     @Deprecated
     @EventHandler
     public void onWorldLoad(@NotNull WorldLoadEvent event) {
+        if (event.getWorld().getGenerator() instanceof FloatingIslandGenerator) return;
         if (event.getWorld().getGenerator() instanceof TerraformGenerator) {
             logger.stdout(event.getWorld().getName() + " loaded.");
             if (!TerraformGenerator.preWorldInitGen.isEmpty()) {
@@ -214,6 +218,12 @@ public class TerraformGeneratorPlugin extends JavaPlugin implements Listener {
     @SuppressWarnings("unused")
     @EventHandler
     public void onWorldInit(@NotNull WorldInitEvent event) {
+        if (event.getWorld().getGenerator() instanceof FloatingIslandGenerator) {
+            TerraformWorld tw = TerraformWorld.forceOverrideSeed(event.getWorld());
+            tw.minY = event.getWorld().getMinHeight();
+            tw.maxY = event.getWorld().getMaxHeight();
+            return;
+        }
         if (event.getWorld().getGenerator() instanceof TerraformGenerator) {
             logger.stdout("Detected world: " + event.getWorld().getName() + ", commencing injection... ");
             TerraformWorld tw = TerraformWorld.forceOverrideSeed(event.getWorld());
@@ -242,6 +252,22 @@ public class TerraformGeneratorPlugin extends JavaPlugin implements Listener {
 
     @Override
     public ChunkGenerator getDefaultWorldGenerator(@NotNull String worldName, String id) {
+        if ("floating-islands".equalsIgnoreCase(id)
+                || "floating-islands".equalsIgnoreCase(TConfig.c.GENERATION_MODE)) {
+            File profile = new File(getDataFolder(), "floating-islands.yml");
+            if (!profile.exists()) {
+                saveResource("floating-islands.yml", false);
+                File defaultTexture = new File(getDataFolder(), "floating-islands-biomes.png");
+                if (!defaultTexture.exists()) saveResource("floating-islands-biomes.png", false);
+            }
+            File worldProfile = new File(getDataFolder(), "floating-islands/" + worldName + ".yml");
+            try {
+                return new FloatingIslandGenerator(worldName,
+                        new FloatingIslandSettings(worldProfile.exists() ? worldProfile : profile));
+            } catch (Exception ex) {
+                throw new IllegalArgumentException("Cannot load floating islands for " + worldName + ": " + ex.getMessage(), ex);
+            }
+        }
         return new TerraformGenerator();
     }
 
@@ -250,4 +276,12 @@ public class TerraformGeneratorPlugin extends JavaPlugin implements Listener {
         return lang;
     }
 
+    private static boolean isPaperOrFolia() {
+        try {
+            Class.forName("io.papermc.paper.world.MoonPhase");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
 }

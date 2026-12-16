@@ -83,6 +83,10 @@ public class SimpleBlock {
         // this.data = b.getBlockData().getAsString();
     }
 
+    public CoordPair xzCoordPair(){
+        return new CoordPair(this.x, this.z);
+    }
+
     public void pathTowards(int width, int maxLength, @NotNull SimpleBlock target, Material... types) {
         BlockFace dir = BlockFace.NORTH;
         int max = -1;
@@ -238,11 +242,11 @@ public class SimpleBlock {
     }
 
     public void addEntity(EntityType type) {
-        popData.addEntity(x, y, z, type);
+        popData.addEntity(x+0.5f, y, z+0.5f, type);
     }
 
 
-    public int countAdjacentsThatMatchType(BlockFace @NotNull [] faces, Material @NotNull ... types) {
+    public int countAdjacentsThatMatchType(BlockFace @NotNull [] faces, Iterable<Material> types) {
         int i = 0;
         for (BlockFace face : faces) {
             for (Material type : types) {
@@ -265,9 +269,10 @@ public class SimpleBlock {
         return false;
     }
 
-    public void replaceAdjacentNonLiquids(BlockFace @NotNull [] faces, Material liquid, Material... types) {
+    public void replaceAdjacentNonLiquids(BlockFace @NotNull [] faces, boolean alsoReplaceSolids, Material liquid, Material... types) {
         for (BlockFace face : faces) {
-            if (!getRelative(face).isSolid() && getRelative(face).getType() != liquid) {
+            if ((alsoReplaceSolids || !getRelative(face).isSolid())
+                && getRelative(face).getType() != liquid) {
                 getRelative(face).setType(types);
             }
         }
@@ -276,6 +281,22 @@ public class SimpleBlock {
     public boolean hasAdjacentSolid(BlockFace @NotNull [] faces) {
         for (BlockFace face : faces) {
             if (getRelative(face).isSolid()) {
+                return true;
+            }
+        }
+        return false;
+    }
+    public boolean allAdjacentSolid(BlockFace @NotNull [] faces) {
+        for (BlockFace face : faces) {
+            if (!getRelative(face).isSolid()) {
+                return false;
+            }
+        }
+        return true;
+    }
+    public boolean anyAdjacentAir(BlockFace @NotNull [] faces) {
+        for (BlockFace face : faces) {
+            if (getRelative(face).isAir()) {
                 return true;
             }
         }
@@ -854,5 +875,9 @@ public class SimpleBlock {
 
     public void rsetBlockData(@NotNull EnumSet<Material> toReplace, BlockData data) {
         popData.rsetBlockData(this.toVector(), toReplace, data);
+    }
+
+    public boolean isInBound(){
+        return popData.isInBound(x,y,z);
     }
 }
