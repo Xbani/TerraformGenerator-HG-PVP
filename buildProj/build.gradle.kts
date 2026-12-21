@@ -26,6 +26,7 @@ dependencies {
     implementation(project(":implementation:v26_1"))
     implementation(project(":implementation:v26_2"))
     implementation(project(":implementation:v26_3"))
+    implementation(project(":implementation:v26_4"))
     implementation("com.github.AvarionMC:yaml:1.1.7")
 	
 	if(project.hasProperty("includeSpigot")){
